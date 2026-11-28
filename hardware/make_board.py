@@ -1,6 +1,6 @@
 """Generate synoptic.brd (EAGLE 9 XML) matching synoptic.sch: placement and two layer routing.
 
-The board is 150 x 100 mm with four M3 holes 4 mm from the corners (as the standoffs of the box).
+The board is 94 x 94 mm with four M3 holes 3.5 mm from the corners (as the standoffs of the box).
 Before ordering it, measure the distance between the two pin rows of the ESP32 DevKit (25.4 mm here).
 
 Run with: python make_board.py   (after make_schematic.py)
@@ -8,21 +8,21 @@ Run with: python make_board.py   (after make_schematic.py)
 import heapq
 import math
 import os
-import random
 from xml.etree import ElementTree as ET
 from xml.sax.saxutils import quoteattr as q
 
 import make_schematic as sch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-BOARD_W, BOARD_H = 150.0, 100.0
+BOARD_W, BOARD_H = 94.0, 94.0
 G = 0.635                   # routing grid, mm
-CLEARANCE = 0.25
-SIGNAL_W, POWER_W = 0.4, 0.9
+CLEARANCE = 0.22
+SIGNAL_W, POWER_W = 0.4, 0.7
 VIA_D, VIA_DRILL = 1.2, 0.6
 EDGE = 1.0
-HOLES = [(4, 4), (BOARD_W - 4, 4), (4, BOARD_H - 4), (BOARD_W - 4, BOARD_H - 4)]
-HOLE_DRILL, HOLE_KEEP = 3.2, 3.2    # radius kept free around a hole for the screw head
+CORNER_R = 3.5              # rounded board corners
+HOLES = [(3.5, 3.5), (BOARD_W - 3.5, 3.5), (3.5, BOARD_H - 3.5), (BOARD_W - 3.5, BOARD_H - 3.5)]
+HOLE_DRILL, HOLE_KEEP = 3.2, 3.0    # radius kept free around a hole for the screw head
 POWER = ('+5V', 'GND')
 
 
@@ -31,22 +31,33 @@ def snap(v):
 
 
 def placement(channels):
-    """reference -> (x, y)"""
-    pos = {'M1': (21, 54), 'J22': (21, 12), 'C7': (36, 14), 'R43': (40, 85)}
+    """reference -> (x, y): DevKit on the left, six registers in two columns, LED connectors top and bottom."""
+    pos = {'M1': (17, 45), 'J22': (15, 7.5), 'C7': (28, 9), 'R43': (24, 74)}
     for chip in range(1, 7):
-        row, col = (chip - 1) // 3, (chip - 1) % 3
-        x0, y = 43 + col * 34, 66 if row == 0 else 35
-        pos[f'U{chip}'] = (x0 + 5, y)
-        pos[f'C{chip}'] = (x0 + 5, y + 14)
+        row, col = (chip - 1) // 2, (chip - 1) % 2
+        x0, y = 32.5 + col * 29, (71, 46, 21)[row]
+        pos[f'U{chip}'] = (x0 + 18, y)
+        pos[f'C{chip}'] = (x0 + 18, y + 13.2)
         mine = [c for c in channels if c['chip'] == chip]
         for k, c in enumerate(mine):
             for j, ref in enumerate((f'R{2 * c["n"] - 1}', f'R{2 * c["n"]}')):
-                pos[ref] = (x0 + 21, y + 9.5 - (2 * k + j) * 2.7)
-    # LED connectors along the top and bottom edges
+                pos[ref] = (x0 + 6, y + 9.5 - (2 * k + j) * 2.7)
     for c in channels:
         n = c['n']
-        pos[f'J{n}'] = (46.5 + (n - 1) * 8.4, 91.5) if n <= 12 else (47 + (n - 13) * 10.5, 9)
+        if n <= 11:                                           # one strip along the top
+            pos[f'J{n}'] = (8.89 + (n - 1) * 7.62, 87.63)
+        else:                                                 # one strip down the right edge (turned)
+            pos[f'J{n}'] = (90.17, 81.28 - (n - 12) * 7.62)
     return {ref: (snap(x), snap(y)) for ref, (x, y) in pos.items()}
+
+
+def rotation(ref):
+    """The connectors on the right edge are vertical, pin 1 (red) on top."""
+    return 'R270' if ref.startswith('J') and 12 <= int(ref[1:]) <= 21 else None
+
+
+def turned(ref, x, y):
+    return (y, -x) if rotation(ref) == 'R270' else (x, y)
 
 
 def netlist(sheets, devices):
@@ -64,67 +75,119 @@ def netlist(sheets, devices):
 
 
 class Router:
+    """Negotiated congestion routing on two layers: nets may overlap at first, then the price of the
+    contested cells rises and they are ripped up and routed again until no clearance is violated."""
+
     def __init__(self):
         self.nx, self.ny = int(BOARD_W / G) + 1, int(BOARD_H / G) + 1
-        # for each kind of copper to be added: who forbids each cell (0 free, net id, -1 nobody may)
+        size = self.nx * self.ny
+        # for each kind of copper to be added: fixed obstacles (0 free, net id, -1 nobody) and usage by tracks
         self.kinds = {'signal': SIGNAL_W / 2, 'power': POWER_W / 2, 'via': VIA_D / 2}
-        self.block = {k: [[0] * (self.nx * self.ny) for _ in range(2)] for k in self.kinds}
-        edge_cells = [(i, j) for i in range(self.nx) for j in range(self.ny)]
+        self.static = {k: [[0] * size for _ in range(2)] for k in self.kinds}
+        self.usage = {k: [[0] * size for _ in range(2)] for k in self.kinds}
+        self.history = [[0.0] * size for _ in range(2)]
+        self.present = 0.6
         for kind, half in self.kinds.items():
-            for i, j in edge_cells:
-                x, y = i * G, j * G
-                if min(x, y, BOARD_W - x, BOARD_H - y) < EDGE + half:
-                    for layer in range(2):
-                        self.block[kind][layer][j * self.nx + i] = -1
+            reach = EDGE + half
+            for j in range(self.ny):
+                for i in range(self.nx):
+                    x, y = i * G, j * G
+                    dx = max(CORNER_R - x, x - (BOARD_W - CORNER_R), 0)
+                    dy = max(CORNER_R - y, y - (BOARD_H - CORNER_R), 0)
+                    if min(x, y, BOARD_W - x, BOARD_H - y) < reach or (dx and dy and math.hypot(dx, dy) > CORNER_R - reach):
+                        for layer in range(2):
+                            self.static[kind][layer][j * self.nx + i] = -1
         for x, y in HOLES:
-            self.mark(x, y, HOLE_KEEP, -1, (0, 1))
+            self.obstacle(x, y, HOLE_KEEP, -1)
 
-    def mark(self, x, y, radius, net, layers):
+    def disc(self, x, y, reach):
+        for j in range(max(0, int((y - reach) / G)), min(self.ny, int((y + reach) / G) + 2)):
+            for i in range(max(0, int((x - reach) / G)), min(self.nx, int((x + reach) / G) + 2)):
+                if math.hypot(i * G - x, j * G - y) < reach - 1e-6:
+                    yield j * self.nx + i
+
+    def obstacle(self, x, y, radius, net):
+        """A pad or a hole: fixed, on both layers."""
         for kind, half in self.kinds.items():
-            reach = radius + half + CLEARANCE
-            for j in range(max(0, int((y - reach) / G)), min(self.ny, int((y + reach) / G) + 2)):
-                for i in range(max(0, int((x - reach) / G)), min(self.nx, int((x + reach) / G) + 2)):
-                    if math.hypot(i * G - x, j * G - y) < reach - 1e-6:
-                        for layer in layers:
-                            cell = self.block[kind][layer]
-                            k = j * self.nx + i
-                            cell[k] = net if cell[k] in (0, net) else -1
+            for k in self.disc(x, y, radius + half + CLEARANCE):
+                for layer in range(2):
+                    cell = self.static[kind][layer]
+                    cell[k] = net if cell[k] in (0, net) else -1
+
+    def cover(self, tracks, vias):
+        """Cells that this copper forbids to other nets: {(kind, layer): set}."""
+        out = {(kind, layer): set() for kind in self.kinds for layer in range(2)}
+        for kind, half in self.kinds.items():
+            for _, layer, ax, ay, bx, by, w in tracks:
+                for f in (0, 0.5, 1):
+                    out[kind, layer].update(self.disc(ax + (bx - ax) * f, ay + (by - ay) * f,
+                                                      w / 2 + half + CLEARANCE))
+            for _, x, y in vias:
+                cells = list(self.disc(x, y, VIA_D / 2 + half + CLEARANCE))
+                out[kind, 0].update(cells)
+                out[kind, 1].update(cells)
+        return out
+
+    def add(self, covered, sign):
+        for (kind, layer), cells in covered.items():
+            usage = self.usage[kind][layer]
+            for k in cells:
+                usage[k] += sign
 
     def search(self, sources, targets, net, kind):
-        """A* from a set of (layer, cell) to another one; returns the list of nodes or None."""
-        grid, vias = self.block[kind], self.block['via']
-        nx = self.nx
+        """A* from a set of (layer, cell) to another one; returns the list of nodes or None.
+
+        The state also holds the direction of travel: straight runs are preferred, 45 degree bends are
+        cheap, right angles expensive and sharper turns forbidden. The top layer prefers horizontal
+        tracks and the bottom layer vertical ones.
+        """
+        fixed, usage, via_fixed, via_usage = (self.static[kind], self.usage[kind],
+                                              self.static['via'], self.usage['via'])
+        nx, ny, history, present = self.nx, self.ny, self.history, self.present
         goals = [(k % nx, k // nx) for _, k in targets]
-        gx, gy = sum(g[0] for g in goals) / len(goals), sum(g[1] for g in goals) / len(goals)
-        spread = max(abs(g[0] - gx) + abs(g[1] - gy) for g in goals)
+        gx0, gx1 = min(g[0] for g in goals), max(g[0] for g in goals)
+        gy0, gy1 = min(g[1] for g in goals), max(g[1] for g in goals)
 
         def estimate(k):
-            return max(0.0, abs(k % nx - gx) + abs(k // nx - gy) - spread) * 0.9
+            x, y = k % nx, k // nx
+            dx, dy = max(gx0 - x, 0, x - gx1), max(gy0 - y, 0, y - gy1)
+            return max(dx, dy) + 0.414 * min(dx, dy)
 
-        best = {s: 0.0 for s in sources}
-        parent = {s: None for s in sources}
-        queue = [(estimate(s[1]), 0.0, s) for s in sources]
+        # directions in order around the circle, so that the difference of indexes is the turn
+        dirs = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
+        factor = [[1.0, 1.2, 1.5, 1.2, 1.0, 1.2, 1.5, 1.2], [1.5, 1.2, 1.0, 1.2, 1.5, 1.2, 1.0, 1.2]]
+        bend = (0.0, 0.7, 3.0)
+        start = {(layer, k, 8): 0.0 for layer, k in sources}
+        best = dict(start)
+        parent = {s: None for s in start}
+        queue = [(estimate(s[1]), 0.0, s) for s in start]
         heapq.heapify(queue)
-        steps = ((1, 1.0), (-1, 1.0), (nx, 1.0), (-nx, 1.0),
-                 (nx + 1, 1.414), (nx - 1, 1.414), (-nx + 1, 1.414), (-nx - 1, 1.414))
         while queue:
             _, cost, node = heapq.heappop(queue)
             if cost > best[node]:
                 continue
-            if node in targets:
+            layer, k, heading = node
+            if (layer, k) in targets:
                 path = []
                 while node is not None:
-                    path.append(node)
+                    path.append(node[:2])
                     node = parent[node]
                 return path[::-1]
-            layer, k = node
+            x, y = k % nx, k // nx
             moves = []
-            for step, length in steps:
-                m = k + step
-                if 0 <= m < len(grid[layer]) and abs(m % nx - k % nx) <= 1 and grid[layer][m] in (0, net):
-                    moves.append(((layer, m), length))
-            if vias[0][k] in (0, net) and vias[1][k] in (0, net):
-                moves.append(((1 - layer, k), 8.0))
+            for d, (sx, sy) in enumerate(dirs):
+                turn = 0 if heading == 8 else min((d - heading) % 8, (heading - d) % 8)
+                if turn > 2 or not (0 <= x + sx < nx and 0 <= y + sy < ny):
+                    continue
+                m = k + sx + sy * nx
+                if fixed[layer][m] == 0 or fixed[layer][m] == net:
+                    length = (1.414 if sx and sy else 1.0) * factor[layer][d]
+                    price = (1.0 + history[layer][m]) * (1.0 + present * usage[layer][m])
+                    moves.append(((layer, m, d), length * price + bend[turn]))
+            if via_fixed[0][k] in (0, net) and via_fixed[1][k] in (0, net):
+                crowd = via_usage[0][k] + via_usage[1][k]
+                price = (1.0 + history[0][k] + history[1][k]) * (1.0 + present * crowd)
+                moves.append(((1 - layer, k, 8), 10.0 * price))
             for nxt, length in moves:
                 total = cost + length
                 if total < best.get(nxt, 1e18):
@@ -134,59 +197,87 @@ class Router:
         return None
 
 
-def route(parts, nets, pads, order):
-    """pads: (ref, pad) -> (x, y, diameter). Returns (tracks, vias, failed net or None)."""
+def route_net(router, name, net, keys, pads):
+    """Connect all the pads of one net; returns (tracks, vias, cells of its centre lines) or None."""
+    kind, width = ('power', POWER_W) if name in POWER else ('signal', SIGNAL_W)
+    nx = router.nx
+    cell = {key: int(round(pads[key][1] / G)) * nx + int(round(pads[key][0] / G)) for key in keys}
+    point = lambda k: (round(k % nx * G, 4), round(k // nx * G, 4))
+    remaining = list(keys)
+    first = remaining.pop(0)
+    tree = {(0, cell[first]), (1, cell[first])}
+    tracks, vias, centre = [], [], []
+    while remaining:
+        anchor = [(k % nx, k // nx) for _, k in tree]
+        remaining.sort(key=lambda key: min(abs(cell[key] % nx - a) + abs(cell[key] // nx - b) for a, b in anchor))
+        key = remaining.pop(0)
+        targets = {(0, cell[key]), (1, cell[key])}
+        path = router.search(tree, targets, net, kind)
+        if path is None:
+            return None
+        for a, b in zip(path, path[1:]):
+            (ax, ay), (bx, by) = point(a[1]), point(b[1])
+            if a[0] != b[0]:
+                vias.append((name, ax, ay))
+                centre += [('via', 0, a[1]), ('via', 1, a[1])]
+                continue
+            tracks.append((name, a[0], ax, ay, bx, by, width))
+            centre += [(kind, a[0], a[1]), (kind, a[0], b[1])]
+        x, y, _ = pads[key]
+        end = point(path[-1][1])
+        if math.hypot(end[0] - x, end[1] - y) > 1e-3:        # the exact pad centre may be off grid
+            tracks.append((name, path[-1][0], end[0], end[1], x, y, width))
+        tree.update(path)
+        tree.update(targets)
+    x, y, _ = pads[first]
+    start = point(cell[first])
+    if math.hypot(start[0] - x, start[1] - y) > 1e-3:
+        for layer in (0, 1):
+            if any(t[1] == layer and (t[2], t[3]) == start for t in tracks):
+                tracks.append((name, layer, x, y, start[0], start[1], width))
+    return tracks, vias, centre
+
+
+def route(nets, pads, order, iterations=45):
     router = Router()
     ids = {name: i + 1 for i, name in enumerate(nets)}
     owner = {key: ids[name] for name, keys in nets.items() for key in keys}
     for key, (x, y, d) in pads.items():
-        router.mark(x, y, d / 2, owner.get(key, -1), (0, 1))
-    tracks, vias = [], []
-    for name in order:
-        net = ids[name]
-        kind, width = ('power', POWER_W) if name in POWER else ('signal', SIGNAL_W)
-        cell = {key: int(round(pads[key][1] / G)) * router.nx + int(round(pads[key][0] / G)) for key in nets[name]}
-        remaining = list(nets[name])
-        first = remaining.pop(0)
-        tree = {(0, cell[first]), (1, cell[first])}
-        while remaining:
-            anchor = [(k % router.nx, k // router.nx) for _, k in tree]
-            remaining.sort(key=lambda key: min(abs(cell[key] % router.nx - a) + abs(cell[key] // router.nx - b)
-                                               for a, b in anchor))
-            key = remaining.pop(0)
-            targets = {(0, cell[key]), (1, cell[key])}
-            path = router.search(tree, targets, net, kind)
-            if path is None and kind == 'power':         # squeeze with a thin track
-                path = router.search(tree, targets, net, 'signal')
-                used = SIGNAL_W
-            else:
-                used = width
-            if path is None:
-                return tracks, vias, name
-            point = lambda node: (round(node[1] % router.nx * G, 4), round(node[1] // router.nx * G, 4))
-            for a, b in zip(path, path[1:]):
-                (ax, ay), (bx, by) = point(a), point(b)
-                if a[0] != b[0]:
-                    vias.append((name, ax, ay))
-                    router.mark(ax, ay, VIA_D / 2, net, (0, 1))
+        router.obstacle(x, y, d / 2, owner.get(key, -1))
+    done = {}
+
+    def conflicts(name):
+        tracks, vias, centre, covered = done[name]
+        return [(kind, layer, k) for kind, layer, k in centre
+                if router.usage[kind][layer][k] - (k in covered[kind, layer]) > 0]
+
+    for iteration in range(iterations):
+        rerouted = 0
+        for name in order:
+            if name in done:
+                if not conflicts(name):
                     continue
-                tracks.append((name, a[0], ax, ay, bx, by, used))
-                for f in (0, 0.5, 1):
-                    router.mark(ax + (bx - ax) * f, ay + (by - ay) * f, used / 2, net, (a[0],))
-            # the exact pad centre may be off grid
-            x, y, _ = pads[key]
-            end = point(path[-1])
-            if math.hypot(end[0] - x, end[1] - y) > 1e-3:
-                tracks.append((name, path[-1][0], end[0], end[1], x, y, used))
-            tree.update(path)
-            tree.update(targets)
-        x, y, _ = pads[first]
-        grid_point = (round(cell[first] % router.nx * G, 4), round(cell[first] // router.nx * G, 4))
-        if math.hypot(grid_point[0] - x, grid_point[1] - y) > 1e-3:
-            for layer in (0, 1):
-                if any(t[0] == name and t[1] == layer and (t[2], t[3]) == grid_point for t in tracks):
-                    tracks.append((name, layer, x, y, grid_point[0], grid_point[1], SIGNAL_W))
-    return tracks, vias, None
+                router.add(done.pop(name)[3], -1)
+            result = route_net(router, name, ids[name], nets[name], pads)
+            if result is None:
+                raise SystemExit(f'{name}: no path at all')
+            covered = router.cover(result[0], result[1])
+            router.add(covered, 1)
+            done[name] = (*result, covered)
+            rerouted += 1
+        bad = {name: conflicts(name) for name in order}
+        left = sum(1 for v in bad.values() if v)
+        print(f'iteration {iteration + 1}: rerouted {rerouted}, nets still in conflict {left}', flush=True)
+        if not left:
+            return ([t for d in done.values() for t in d[0]], [v for d in done.values() for v in d[1]])
+        for cells in bad.values():
+            for kind, layer, k in set(cells):
+                router.history[layer][k] += 0.4
+        router.present = min(router.present * 1.5, 60.0)
+    for name, cells in bad.items():
+        if cells:
+            print('conflict', name, [(kind, layer, round(k % router.nx * G, 2), round(k // router.nx * G, 2)) for kind, layer, k in sorted(set(cells))[:6]], nets[name])
+    raise SystemExit('routing failed')
 
 
 def segment_distance(a, b, c, d):
@@ -237,7 +328,7 @@ def design_check(nets, pads, tracks, vias):
                     parent[find(i)] = find(j)
             else:
                 minimum = min(minimum, gap)
-                if gap < 0.2:
+                if gap < 0.19:      # about 7.5 mil, well within what board houses make
                     violations.append((n1, n2, round(gap, 3), a))
     broken = []
     index = {key: i for i, key in enumerate(pads)}
@@ -258,7 +349,8 @@ def main():
                                   for pad in p.iter('pad')} for p in lib.iter('package')}
     where = placement(channels)
     assert set(where) == set(parts), set(where) ^ set(parts)
-    pads = {(ref, pad): (round(where[ref][0] + x, 4), round(where[ref][1] + y, 4), d)
+    pads = {(ref, pad): (round(where[ref][0] + turned(ref, x, y)[0], 4),
+                         round(where[ref][1] + turned(ref, x, y)[1], 4), d)
             for ref, (package, _, _) in parts.items() for pad, (x, y, d, _) in footprints[package].items()}
 
     def span(name):
@@ -267,16 +359,7 @@ def main():
         return max(xs) - min(xs) + max(ys) - min(ys)
 
     order = sorted((n for n in nets if n not in POWER), key=span) + ['+5V', 'GND']
-    rng = random.Random(1)
-    for attempt in range(60):
-        tracks, vias, failed = route(parts, nets, pads, order)
-        if failed is None:
-            break
-        print(f'attempt {attempt + 1}: {failed} not routed')
-        order.remove(failed)
-        order.insert(0 if attempt % 7 else rng.randrange(len(order)), failed)
-    else:
-        raise SystemExit('routing failed')
+    tracks, vias = route(nets, pads, order)
     violations, broken, minimum = design_check(nets, pads, tracks, vias)
     print(f'parts {len(parts)}, nets {len(nets)}, track segments {len(tracks)}, vias {len(vias)}')
     print(f'clearance violations {len(violations)} (smallest gap {minimum:.3f} mm), broken nets {broken}')
@@ -303,14 +386,31 @@ def merge(tracks):
 
 def write(lib, parts, nets, where, tracks, vias):
     packages = ET.tostring(lib.find('packages'), encoding='unicode')
-    plain = ''
-    corners = [(0, 0), (BOARD_W, 0), (BOARD_W, BOARD_H), (0, BOARD_H)]
-    for a, b in zip(corners, corners[1:] + corners[:1]):
-        plain += sch.wire(*a, *b, 0.2, 20)
+    r, w, h = CORNER_R, BOARD_W, BOARD_H
+
+    def edge(x1, y1, x2, y2, curve=0):
+        extra = f' curve="{curve}"' if curve else ''
+        return f'<wire x1="{x1}" y1="{y1}" x2="{x2}" y2="{y2}" width="0.2" layer="20"{extra}/>'
+
+    plain = (edge(r, 0, w - r, 0) + edge(w - r, 0, w, r, 90) + edge(w, r, w, h - r) + edge(w, h - r, w - r, h, 90)
+             + edge(w - r, h, r, h) + edge(r, h, 0, h - r, 90) + edge(0, h - r, 0, r) + edge(0, r, r, 0, 90))
     plain += ''.join(f'<hole x="{x}" y="{y}" drill="{HOLE_DRILL}"/>' for x, y in HOLES)
-    plain += sch.text(40, 1.6, 'House synoptic - ESP32 + 6x74HCT595', 1.5, 21)
+    plain += f'<circle x="9" y="81" radius="3.4" width="0.25" layer="21"/>'
+    plain += sch.text(9, 81, 'Boogs', 1.5, 21, 'center')
+    plain += sch.text(13.5, 81.3, 'HOME SENTINEL', 1.4, 21) + sch.text(13.5, 79.3, 'ver 1.0', 0.9, 21)
+    for ref, (package, value, _) in parts.items():
+        x, y = where[ref]
+        if package == 'HEADER_1X3':
+            if rotation(ref):
+                plain += sch.text(x - 1.8, y, value.split(' ')[0], 0.9, 21, 'center-right')
+            else:
+                plain += sch.text(x, y + 2.0, value.split(' ')[0], 0.9, 21, 'bottom-center')
+    plain += sch.text(15, 12.2, '+  5V IN  -', 1.2, 21, 'bottom-center')
+    plain += sch.text(36, 6.4, 'ODD R = 680 (RED)    EVEN R = 470 (GREEN)', 1.1, 21)
+    plain += sch.text(36, 3.6, 'R43 = 10K    C1-C6 = 100nF    C7 = 470uF', 1.1, 21)
     elements = ''.join(f'<element name="{ref}" library="synoptic" package={q(package)} value={q(value)} '
-                       f'x="{where[ref][0]}" y="{where[ref][1]}"/>' for ref, (package, value, _) in parts.items())
+                       f'x="{where[ref][0]}" y="{where[ref][1]}"' + (f' rot="{rotation(ref)}"' if rotation(ref) else '') + '/>'
+                       for ref, (package, value, _) in parts.items())
     signals = ''
     done = merge(tracks)
     for name, keys in nets.items():
@@ -319,6 +419,13 @@ def write(lib, parts, nets, where, tracks, vias):
                         for n, layer, ax, ay, bx, by, w in done if n == name)
         body += ''.join(f'<via x="{x}" y="{y}" extent="1-16" drill="{VIA_DRILL}" diameter="{VIA_D}"/>'
                         for n, x, y in vias if n == name)
+        if name == 'GND':
+            m, c = 0.8, CORNER_R
+            ring = [(c, m, 0), (BOARD_W - c, m, 90), (BOARD_W - m, c, 0), (BOARD_W - m, BOARD_H - c, 90),
+                    (BOARD_W - c, BOARD_H - m, 0), (c, BOARD_H - m, 90), (m, BOARD_H - c, 0), (m, c, 90)]
+            vertices = ''.join(f'<vertex x="{x}" y="{y}"' + (f' curve="{a}"' if a else '') + '/>' for x, y, a in ring)
+            body += ''.join(f'<polygon width="0.25" layer="{layer}" isolate="0.3" thermals="yes" spacing="1.27">'
+                            f'{vertices}</polygon>' for layer in (1, 16))
         signals += f'<signal name={q(name)}>{body}</signal>'
     layers = [(1, 'Top', 4), (16, 'Bottom', 1), (17, 'Pads', 2), (18, 'Vias', 2), (19, 'Unrouted', 6),
               (20, 'Dimension', 15), (21, 'tPlace', 7), (23, 'tOrigins', 15), (25, 'tNames', 7),

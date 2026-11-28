@@ -28,7 +28,11 @@ Design stage. **Nothing has been built or tested yet:**
 
 - ESP32 DevKit (38 pins), 6 x 74HCT595, 21 common anode red/green 5 mm LEDs, through hole parts.
 - 5 V from a USB-C to screw terminal adapter.
-- 150 x 100 mm two layer board.
+- 94 x 94 mm two layer board (female headers for the LED wires, screw terminal for 5 V).
+
+| Board (3D view) | Top |
+| :---: | :---: |
+| ![Board](images/pcb_3d.png) | ![Board top](images/pcb_top.png) |
 
 Files in [hardware/](hardware):
 
@@ -49,11 +53,11 @@ It also exposes a brightness light and a "Test LED" switch to check the wiring.
 
 Four printed parts, no glue: a box (back and sides in one piece), the floor plan panel resting
 inside it, a thin bezel pushed over the box, and a prop leg that hooks into the back.
-Overall size 184 x 235 x 37 mm; it fits a 250 x 250 mm print bed.
+Overall size 184 x 235 x 45 mm; it fits a 250 x 250 mm print bed.
 
 | Part (case/stl) | Colour used | Notes |
 | :--- | :--- | :--- |
-| `panel.stl` + `panel_black_letters.stl` | white + black | load together as one object with two parts; without multi colour printing use `panel.stl` and paint the letters |
+| `../panel_two_colours.3mf` | white + black | ready for two colour printing: panel on filament 1, letters on filament 2. The same meshes are in `panel.stl` and `panel_black_letters.stl` |
 | `box.stl` | black | back on the bed |
 | `bezel.stl` | black | already face down |
 | `leg.stl` | black | already flat |

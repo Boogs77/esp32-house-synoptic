@@ -37,7 +37,7 @@ LIP = 1.5           # how much the bezel covers the panel edge
 RIM = 2.0           # box wall around the panel
 LEDGE = 2.0         # the panel rests on it
 RECESS = 6.0        # panel face below the front edge of the box
-CAVITY = 24.0       # free depth behind the panel
+CAVITY = 32.0       # free depth behind the panel
 BACK_T = 2.4
 
 # bezel: skirt around the outside of the box, nominal clearance zero (push fit)
@@ -46,9 +46,9 @@ SKIRT_D = 5.0
 FACE_T = 1.2
 
 # main board (the PCB will be designed to these dimensions)
-PCB_W, PCB_H = 150.0, 100.0
+PCB_W, PCB_H = 94.0, 94.0
 PCB_Y = 10.0
-HOLE_INSET = 4.0
+HOLE_INSET = 3.5
 STANDOFF_D, STANDOFF_H, PILOT_D = 7.0, 4.0, 2.5
 
 # USB-C adapter with screw terminals: ASSUMED size, measure the real one

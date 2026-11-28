@@ -123,6 +123,8 @@ def package(name, pads, outline, drill=0.9, diameter=1.8):
            + (' shape="square"' if str(n) == '1' else '') + '/>' for n, x, y in pads]
     xml.append(rectangle(*outline, 0.15, 21))
     xml.append(text(outline[0], outline[3] + 0.5, '>NAME', 1.27, 25))
+    if name.startswith('R_'):      # value printed between the pads, to help soldering
+        xml.append(text(0, 0, '>VALUE', 1.0, 21, 'center'))
     return f'<package name={q(name)}>{"".join(xml)}</package>'
 
 
@@ -228,7 +230,7 @@ def frame(number, total, title, subtitle):
             out += wire(0, 5 + i * 45, 5, 5 + i * 45, 0.2, 97) + wire(272, 5 + i * 45, 277, 5 + i * 45, 0.2, 97)
     out += text(267, 174, title, 6.5, 94, 'bottom-right')
     out += rectangle(197, 5, 272, 29, 0.3, 97) + wire(197, 21, 272, 21, 0.2, 97) + wire(197, 13, 272, 13, 0.2, 97)
-    out += text(200, 23, 'House synoptic', 4, 97) + text(200, 15, time.strftime('%d/%m/%Y'), 2.5, 97)
+    out += text(200, 23, 'Home Sentinel', 4, 97) + text(200, 15, time.strftime('%d/%m/%Y'), 2.5, 97)
     out += text(200, 7, f'Sheet {number}/{total}: {subtitle}', 1.9, 97)
     return out
 

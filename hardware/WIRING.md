@@ -74,6 +74,6 @@ Odd resistors (red) 680 ohm, even resistors (green) 470 ohm. Output low = LED on
 | 1 | 10 kohm resistor |
 | 6 | 100 nF ceramic capacitor |
 | 1 | 470 uF 10 V electrolytic capacitor |
-| 21 | 3 pole connector, 2.54 mm pitch |
+| 21 | 3 pole female header, 2.54 mm pitch |
 | 2 | 19 pole female header for the DevKit |
 | 1 | USB-C to 2 pole screw terminal adapter |
