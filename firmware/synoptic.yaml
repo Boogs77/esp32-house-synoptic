@@ -1,0 +1,359 @@
+# House synoptic panel: 21 red/green LEDs (common anode) on 6 x 74HCT595, states from Home Assistant.
+# Wiring: ../hardware/WIRING.md
+# Green = closed / no motion, red = open / motion, yellow (both) = state unknown.
+
+substitutions:
+  # Put here the entities of your own sensors (binary sensors: "on" = open / motion).
+  gate: binary_sensor.gate
+  motion_front_camera: binary_sensor.motion_front_camera
+  door_1: binary_sensor.door_1
+  door_2: binary_sensor.door_2
+  motion_1: binary_sensor.motion_1
+  motion_2: binary_sensor.motion_2
+  door_3: binary_sensor.door_3
+  motion_3: binary_sensor.motion_3
+  door_4: binary_sensor.door_4
+  window_1: binary_sensor.window_1
+  garage_door: binary_sensor.garage_door
+  motion_back_camera: binary_sensor.motion_back_camera
+  motion_4: binary_sensor.motion_4
+  door_5: binary_sensor.door_5
+  door_6: binary_sensor.door_6
+  motion_5: binary_sensor.motion_5
+  door_7: binary_sensor.door_7
+  window_2: binary_sensor.window_2
+  window_3: binary_sensor.window_3
+  door_8: binary_sensor.door_8
+  motion_6: binary_sensor.motion_6
+
+esphome:
+  name: synoptic
+  friendly_name: House synoptic
+
+esp32:
+  board: esp32dev
+  framework:
+    type: arduino
+
+logger:
+
+api:
+  encryption:
+    key: !secret synoptic_api_key
+
+ota:
+  - platform: esphome
+    password: !secret synoptic_ota_password
+
+wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
+  ap:
+    ssid: Synoptic fallback
+    password: !secret synoptic_ap_password
+
+captive_portal:
+
+sn74hc595:
+  - id: registers
+    data_pin: GPIO23
+    clock_pin: GPIO18
+    latch_pin: GPIO19
+    sr_count: 6
+
+# Brightness: PWM on the OE pin of the registers (active low, pulled up so LEDs are off at boot).
+light:
+  - platform: monochromatic
+    name: Brightness
+    output: oe_pwm
+    restore_mode: RESTORE_DEFAULT_ON
+    default_transition_length: 0s
+
+switch:
+  # Walks through all the LEDs (red, then green) to check the wiring.
+  - platform: template
+    id: led_test
+    name: Test LED
+    optimistic: true
+    restore_mode: ALWAYS_OFF
+
+globals:
+  - id: test_step
+    type: int
+    initial_value: "0"
+
+# Text sensors, so that "unavailable" and "unknown" can be told apart from "off".
+text_sensor:
+  - platform: homeassistant
+    id: s01
+    entity_id: ${gate}
+  - platform: homeassistant
+    id: s02
+    entity_id: ${motion_front_camera}
+  - platform: homeassistant
+    id: s03
+    entity_id: ${door_1}
+  - platform: homeassistant
+    id: s04
+    entity_id: ${door_2}
+  - platform: homeassistant
+    id: s05
+    entity_id: ${motion_1}
+  - platform: homeassistant
+    id: s06
+    entity_id: ${motion_2}
+  - platform: homeassistant
+    id: s07
+    entity_id: ${door_3}
+  - platform: homeassistant
+    id: s08
+    entity_id: ${motion_3}
+  - platform: homeassistant
+    id: s09
+    entity_id: ${door_4}
+  - platform: homeassistant
+    id: s10
+    entity_id: ${window_1}
+  - platform: homeassistant
+    id: s11
+    entity_id: ${garage_door}
+  - platform: homeassistant
+    id: s12
+    entity_id: ${motion_back_camera}
+  - platform: homeassistant
+    id: s13
+    entity_id: ${motion_4}
+  - platform: homeassistant
+    id: s14
+    entity_id: ${door_5}
+  - platform: homeassistant
+    id: s15
+    entity_id: ${door_6}
+  - platform: homeassistant
+    id: s16
+    entity_id: ${motion_5}
+  - platform: homeassistant
+    id: s17
+    entity_id: ${door_7}
+  - platform: homeassistant
+    id: s18
+    entity_id: ${window_2}
+  - platform: homeassistant
+    id: s19
+    entity_id: ${window_3}
+  - platform: homeassistant
+    id: s20
+    entity_id: ${door_8}
+  - platform: homeassistant
+    id: s21
+    entity_id: ${motion_6}
+
+output:
+  - platform: ledc
+    id: oe_pwm
+    pin: GPIO21
+    inverted: true
+    frequency: 1000Hz
+
+  # L1 Gate
+  - platform: gpio
+    id: r01
+    pin: {sn74hc595: registers, number: 0, inverted: true}
+  - platform: gpio
+    id: g01
+    pin: {sn74hc595: registers, number: 1, inverted: true}
+  # L2 Front camera motion
+  - platform: gpio
+    id: r02
+    pin: {sn74hc595: registers, number: 2, inverted: true}
+  - platform: gpio
+    id: g02
+    pin: {sn74hc595: registers, number: 3, inverted: true}
+  # L3 Door 1
+  - platform: gpio
+    id: r03
+    pin: {sn74hc595: registers, number: 4, inverted: true}
+  - platform: gpio
+    id: g03
+    pin: {sn74hc595: registers, number: 5, inverted: true}
+  # L4 Door 2
+  - platform: gpio
+    id: r04
+    pin: {sn74hc595: registers, number: 6, inverted: true}
+  - platform: gpio
+    id: g04
+    pin: {sn74hc595: registers, number: 7, inverted: true}
+  # L5 Motion 1
+  - platform: gpio
+    id: r05
+    pin: {sn74hc595: registers, number: 8, inverted: true}
+  - platform: gpio
+    id: g05
+    pin: {sn74hc595: registers, number: 9, inverted: true}
+  # L6 Motion 2
+  - platform: gpio
+    id: r06
+    pin: {sn74hc595: registers, number: 10, inverted: true}
+  - platform: gpio
+    id: g06
+    pin: {sn74hc595: registers, number: 11, inverted: true}
+  # L7 Door 3
+  - platform: gpio
+    id: r07
+    pin: {sn74hc595: registers, number: 12, inverted: true}
+  - platform: gpio
+    id: g07
+    pin: {sn74hc595: registers, number: 13, inverted: true}
+  # L8 Motion 3
+  - platform: gpio
+    id: r08
+    pin: {sn74hc595: registers, number: 14, inverted: true}
+  - platform: gpio
+    id: g08
+    pin: {sn74hc595: registers, number: 15, inverted: true}
+  # L9 Door 4
+  - platform: gpio
+    id: r09
+    pin: {sn74hc595: registers, number: 16, inverted: true}
+  - platform: gpio
+    id: g09
+    pin: {sn74hc595: registers, number: 17, inverted: true}
+  # L10 Window 1
+  - platform: gpio
+    id: r10
+    pin: {sn74hc595: registers, number: 18, inverted: true}
+  - platform: gpio
+    id: g10
+    pin: {sn74hc595: registers, number: 19, inverted: true}
+  # L11 Garage door
+  - platform: gpio
+    id: r11
+    pin: {sn74hc595: registers, number: 20, inverted: true}
+  - platform: gpio
+    id: g11
+    pin: {sn74hc595: registers, number: 21, inverted: true}
+  # L12 Back camera motion
+  - platform: gpio
+    id: r12
+    pin: {sn74hc595: registers, number: 22, inverted: true}
+  - platform: gpio
+    id: g12
+    pin: {sn74hc595: registers, number: 23, inverted: true}
+  # L13 Motion 4
+  - platform: gpio
+    id: r13
+    pin: {sn74hc595: registers, number: 24, inverted: true}
+  - platform: gpio
+    id: g13
+    pin: {sn74hc595: registers, number: 25, inverted: true}
+  # L14 Door 5
+  - platform: gpio
+    id: r14
+    pin: {sn74hc595: registers, number: 26, inverted: true}
+  - platform: gpio
+    id: g14
+    pin: {sn74hc595: registers, number: 27, inverted: true}
+  # L15 Door 6
+  - platform: gpio
+    id: r15
+    pin: {sn74hc595: registers, number: 28, inverted: true}
+  - platform: gpio
+    id: g15
+    pin: {sn74hc595: registers, number: 29, inverted: true}
+  # L16 Motion 5
+  - platform: gpio
+    id: r16
+    pin: {sn74hc595: registers, number: 30, inverted: true}
+  - platform: gpio
+    id: g16
+    pin: {sn74hc595: registers, number: 31, inverted: true}
+  # L17 Door 7
+  - platform: gpio
+    id: r17
+    pin: {sn74hc595: registers, number: 32, inverted: true}
+  - platform: gpio
+    id: g17
+    pin: {sn74hc595: registers, number: 33, inverted: true}
+  # L18 Window 2
+  - platform: gpio
+    id: r18
+    pin: {sn74hc595: registers, number: 34, inverted: true}
+  - platform: gpio
+    id: g18
+    pin: {sn74hc595: registers, number: 35, inverted: true}
+  # L19 Window 3
+  - platform: gpio
+    id: r19
+    pin: {sn74hc595: registers, number: 36, inverted: true}
+  - platform: gpio
+    id: g19
+    pin: {sn74hc595: registers, number: 37, inverted: true}
+  # L20 Door 8
+  - platform: gpio
+    id: r20
+    pin: {sn74hc595: registers, number: 38, inverted: true}
+  - platform: gpio
+    id: g20
+    pin: {sn74hc595: registers, number: 39, inverted: true}
+  # L21 Motion 6
+  - platform: gpio
+    id: r21
+    pin: {sn74hc595: registers, number: 40, inverted: true}
+  - platform: gpio
+    id: g21
+    pin: {sn74hc595: registers, number: 41, inverted: true}
+
+interval:
+  - interval: 500ms
+    then:
+      - lambda: |-
+          struct Channel {
+            text_sensor::TextSensor *state;
+            output::BinaryOutput *red;
+            output::BinaryOutput *green;
+          };
+          static const Channel channels[] = {
+              {id(s01), id(r01), id(g01)},  // L1 Gate
+              {id(s02), id(r02), id(g02)},  // L2 Front camera motion
+              {id(s03), id(r03), id(g03)},  // L3 Door 1
+              {id(s04), id(r04), id(g04)},  // L4 Door 2
+              {id(s05), id(r05), id(g05)},  // L5 Motion 1
+              {id(s06), id(r06), id(g06)},  // L6 Motion 2
+              {id(s07), id(r07), id(g07)},  // L7 Door 3
+              {id(s08), id(r08), id(g08)},  // L8 Motion 3
+              {id(s09), id(r09), id(g09)},  // L9 Door 4
+              {id(s10), id(r10), id(g10)},  // L10 Window 1
+              {id(s11), id(r11), id(g11)},  // L11 Garage door
+              {id(s12), id(r12), id(g12)},  // L12 Back camera motion
+              {id(s13), id(r13), id(g13)},  // L13 Motion 4
+              {id(s14), id(r14), id(g14)},  // L14 Door 5
+              {id(s15), id(r15), id(g15)},  // L15 Door 6
+              {id(s16), id(r16), id(g16)},  // L16 Motion 5
+              {id(s17), id(r17), id(g17)},  // L17 Door 7
+              {id(s18), id(r18), id(g18)},  // L18 Window 2
+              {id(s19), id(r19), id(g19)},  // L19 Window 3
+              {id(s20), id(r20), id(g20)},  // L20 Door 8
+              {id(s21), id(r21), id(g21)},  // L21 Motion 6
+          };
+          const int count = sizeof(channels) / sizeof(channels[0]);
+          auto set = [](output::BinaryOutput *out, bool on) {
+            if (on) out->turn_on(); else out->turn_off();
+          };
+          const bool testing = id(led_test).state;
+          const bool online = api::global_api_server->is_connected();
+          id(test_step) = testing ? (id(test_step) + 1) % (2 * count) : -1;
+          for (int i = 0; i < count; i++) {
+            bool red, green;
+            if (testing) {
+              red = id(test_step) == 2 * i;
+              green = id(test_step) == 2 * i + 1;
+            } else {
+              const bool known = online && channels[i].state->has_state();
+              const bool is_on = known && channels[i].state->state == "on";
+              const bool is_off = known && channels[i].state->state == "off";
+              red = !is_off;    // open, presence or unknown
+              green = !is_on;   // closed, no presence or unknown
+            }
+            set(channels[i].red, red);
+            set(channels[i].green, green);
+          }
