@@ -35,7 +35,7 @@ Check the labels printed on your board: some clones use a different order.
 | 15, 1-7 (QA-QH) | resistor, then LED cathode |
 
 ## LEDs
-One 3 pole connector per LED (J1-J21): **1 = red** (medium leg), **2 = +5 V** (long middle leg),
+No connectors: the three wires of each LED are soldered straight into holes L1-L21 (J1-J21): **1 = red** (medium leg), **2 = +5 V** (long middle leg),
 **3 = green** (short leg). Check your LEDs with a multimeter: leg order may differ.
 Odd resistors (red) 680 ohm, even resistors (green) 470 ohm. Output low = LED on.
 
@@ -74,6 +74,5 @@ Odd resistors (red) 680 ohm, even resistors (green) 470 ohm. Output low = LED on
 | 1 | 10 kohm resistor |
 | 6 | 100 nF ceramic capacitor |
 | 1 | 470 uF 10 V electrolytic capacitor |
-| 21 | 3 pole female header, 2.54 mm pitch |
 | 2 | 19 pole female header for the DevKit |
 | 1 | USB-C to 2 pole screw terminal adapter |

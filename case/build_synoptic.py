@@ -37,7 +37,7 @@ LIP = 1.5           # how much the bezel covers the panel edge
 RIM = 2.0           # box wall around the panel
 LEDGE = 2.0         # the panel rests on it
 RECESS = 6.0        # panel face below the front edge of the box
-CAVITY = 32.0       # free depth behind the panel
+CAVITY = 24.0       # free depth behind the panel
 BACK_T = 2.4
 
 # bezel: skirt around the outside of the box, nominal clearance zero (push fit)
@@ -51,10 +51,18 @@ PCB_Y = 10.0
 HOLE_INSET = 3.5
 STANDOFF_D, STANDOFF_H, PILOT_D = 7.0, 4.0, 2.5
 
-# USB-C adapter with screw terminals: ASSUMED size, measure the real one
-USB_L, USB_W = 40.0, 20.0
-USB_Y = 135.0       # centre height
-PLUG_W, PLUG_H = 14.0, 11.0
+# USB-C adapter holder on the left side wall (seen from the front), half way up: a tapered seat,
+# narrow around the receptacle and wider around the body, with two small lips that keep it in.
+# Check these against your adapter with the test piece before printing the whole box.
+USB_NECK_W = 9.7    # inside width at the receptacle
+USB_BODY_W = 14.0   # inside width around the body
+USB_NECK_END = 7.0  # distances from the outer face of the side wall
+USB_TAPER_END = 18.0
+USB_END = 29.5
+USB_LIP = 1.0
+USB_WALL = 1.2
+USB_SEAT_H = 8.0    # height of the seat walls
+USB_OPEN_H = 6.0    # height of the opening in the side wall
 
 # prop leg, like a photo frame
 LEG_T = 6.0
@@ -265,23 +273,53 @@ def run(_context):
         add(case, cylinder((sx, sy, z_inner - 0.01), (sx, sy, z_inner + STANDOFF_H), STANDOFF_D))
         add(case, cylinder((sx, sy, z_inner - 1.2), (sx, sy, z_inner + STANDOFF_H + 1), PILOT_D), cut)
 
-    # cradle for the USB-C adapter, port against the right wall, with slots for a cable tie
-    x1 = width - wall
-    x0 = x1 - USB_L - PLAY
-    half = USB_W / 2 + PLAY
-    for y0, y1 in ((USB_Y - half - 2, USB_Y - half), (USB_Y + half, USB_Y + half + 2)):
-        add(case, box(x0 - 2, y0, x1 + 0.01, y1, z_inner - 0.01, z_inner + 6))
-    add(case, box(x0 - 2, USB_Y - half - 0.01, x0, USB_Y + half + 0.01, z_inner - 0.01, z_inner + 6))
-    for y0 in (USB_Y - half - 5.5, USB_Y + half + 2.5):
-        add(case, box(x0 + 14, y0, x0 + 20, y0 + 3, z_back - 1, z_inner + 1), cut)
-    add(case, box(x1 - 1, USB_Y - PLUG_W / 2, width + 1, USB_Y + PLUG_W / 2, z_inner, z_inner + PLUG_H), cut)
+    # tapered seat of the USB-C adapter, receptacle flush with the left side wall
+    def prism(points, z0, z1):
+        sketch = comp_tool.sketches.add(comp_tool.xYConstructionPlane)
+        lines = sketch.sketchCurves.sketchLines
+        pts = [P3(x / 10, y / 10, 0) for x, y in points]
+        first = last = lines.addByTwoPoints(pts[0], pts[1])
+        for point in pts[2:]:
+            last = lines.addByTwoPoints(last.endSketchPoint, point)
+        lines.addByTwoPoints(last.endSketchPoint, first.startSketchPoint)
+        made = comp_tool.features.extrudeFeatures.addSimple(
+            sketch.profiles.item(0), adsk.core.ValueInput.createByReal((z1 - z0) / 10),
+            adsk.fusion.FeatureOperations.NewBodyFeatureOperation)
+        body = tbm.copy(made.bodies.item(0))
+        made.bodies.item(0).deleteMe()
+        sketch.deleteMe()
+        lift = adsk.core.Matrix3D.create()
+        lift.translation = V3(0, 0, z0 / 10)
+        tbm.transform(body, lift)
+        return body
+
+    comp_tool = component('Tool')
+    yc = height / 2
+    half_neck, half_body = USB_NECK_W / 2, USB_BODY_W / 2
+
+    def outline(grow, start, end):
+        side = [(start, half_neck + grow), (USB_NECK_END, half_neck + grow),
+                (USB_TAPER_END, half_body + grow), (end, half_body + grow)]
+        return [(x, yc + h) for x, h in side] + [(x, yc - h) for x, h in reversed(side)]
+
+    seat = prism(outline(USB_WALL, wall - 0.01, USB_END), z_inner - 0.01, z_inner + USB_SEAT_H)
+    add(seat, prism(outline(0, wall - 1, USB_END + 1), z_inner, z_inner + USB_SEAT_H + 1), cut)
+    for side in (-1, 1):                    # lips behind the body
+        edge = yc + side * half_body
+        add(seat, box(USB_END - 1.5, min(edge, edge - side * USB_LIP), USB_END, max(edge, edge - side * USB_LIP),
+                      z_inner - 0.01, z_inner + USB_SEAT_H))
+    add(case, seat)
+    add(case, box(-1, yc - half_neck, wall + 0.5, yc + half_neck, z_inner, z_inner + USB_OPEN_H), cut)
+    for index in reversed(range(root.occurrences.count)):
+        if root.occurrences.item(index).component == comp_tool:
+            root.occurrences.item(index).deleteMe()
 
     # slot for the hook of the prop leg
     add(case, box(cx - LEG_T / 2 - 0.2, 150, cx + LEG_T / 2 + 0.2, 164.5, z_back - 1, z_inner + 1), cut)
 
     # ventilation slots in the back
     slots = 0
-    keep_out = [(x0 - 4, USB_Y - half - 8, width, USB_Y + half + 8)]
+    keep_out = [(0, yc - half_body - 5, USB_END + 4, yc + half_body + 5)]
     keep_out += [(sx - 6, sy - 6, sx + 6, sy + 6) for sx, sy in standoffs]
     for row in range(int((height - 24) // 7)):
         y = 12 + row * 7

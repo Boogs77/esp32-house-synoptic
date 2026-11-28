@@ -22,13 +22,13 @@ Design stage. **Nothing has been built or tested yet:**
   Fusion Electronics / EAGLE and run ERC and DRC before ordering;
 - the parts have not been printed;
 - measure your own ESP32 DevKit (the footprint assumes 25.4 mm between the pin rows) and USB-C
-  adapter (the cradle assumes 40 x 20 mm).
+  adapter (the seat is 9.7 mm wide at the receptacle and 14 mm around the body).
 
 ## Hardware
 
 - ESP32 DevKit (38 pins), 6 x 74HCT595, 21 common anode red/green 5 mm LEDs, through hole parts.
 - 5 V from a USB-C to screw terminal adapter.
-- 94 x 94 mm two layer board (female headers for the LED wires, screw terminal for 5 V).
+- 94 x 94 mm two layer board: LED wires soldered directly to it, screw terminal for 5 V.
 
 | Board (3D view) | Top |
 | :---: | :---: |
@@ -52,8 +52,11 @@ It also exposes a brightness light and a "Test LED" switch to check the wiring.
 ## Enclosure
 
 Four printed parts, no glue: a box (back and sides in one piece), the floor plan panel resting
-inside it, a thin bezel pushed over the box, and a prop leg that hooks into the back.
-Overall size 184 x 235 x 45 mm; it fits a 250 x 250 mm print bed.
+inside it, a thin bezel pushed over the box, and a prop leg that hooks into the back. A tapered seat on the left side holds a
+small USB-C to screw terminal adapter: print `case/stl/usb_seat_test.stl` first to check the fit.
+
+![USB-C seat](images/usb_seat.png)
+Overall size 184 x 235 x 37 mm; it fits a 250 x 250 mm print bed.
 
 | Part (case/stl) | Colour used | Notes |
 | :--- | :--- | :--- |
@@ -77,7 +80,7 @@ Overall size 184 x 235 x 45 mm; it fits a 250 x 250 mm print bed.
 
 ## Credits and licences
 
-The idea of a box closed by a push-on bezel comes from the "16x16 LED Matrix Frame" by
+The idea of a box closed by a push-on bezel, and of a tapered seat for the connector, comes from the "16x16 LED Matrix Frame" by
 fractalnoise (CC BY-NC-SA); the parts here are designed from scratch and contain none of its
 geometry.
 
