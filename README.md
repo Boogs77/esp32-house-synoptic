@@ -15,9 +15,10 @@ The house in this repository is **invented**: replace it with your own plan and 
 
 ## Status
 
-Design stage. **Nothing has been built or tested yet:**
+Design stage. **The hardware has not been built or tested yet:**
 
-- the firmware has not been compiled;
+- the firmware runs on an ESP32 DevKit, with the author's own sensor names and floor plan; the
+  demo files published here were not compiled separately, and **no LED has been driven yet**;
 - the board is routed (Fusion autorouter) and passes ERC and DRC, but **no board has been
   manufactured yet**: order it at your own risk;
 - the parts have not been printed;
@@ -56,6 +57,18 @@ Files in [hardware/](hardware):
 Set your entities in the `substitutions` block and the keys of
 [secrets.example.yaml](firmware/secrets.example.yaml) in your secrets file.
 It also exposes a brightness light and a "Test LED" switch to check the wiring.
+
+### Status page
+
+The ESP32 serves its own page, drawn like the panel: both floors with a green, red or yellow dot for
+each sensor, updated live, and the names of what is open below. No internet access is needed.
+
+<img src="images/web_page.png" alt="Status page of the demo house" width="420">
+
+- Copy [synoptic_www.js](firmware/synoptic_www.js) next to `synoptic.yaml`, then install.
+- Open `http://<device address>/` and log in as `admin` with `synoptic_ap_password`. The page is
+  plain HTTP: use it on your home network only.
+- After changing `case/plan.py` or the sensors, run `python make_page.py` in `firmware/` and install again.
 
 ## Enclosure
 
@@ -101,6 +114,7 @@ Overall size 184 x 235 x 37 mm; it fits a 250 x 250 mm print bed.
 2. In Fusion, run [case/build_synoptic.py](case/build_synoptic.py) as a Python script: it builds
    the four parts and reports labels or LEDs that collide.
 3. Put your sensor names in the firmware and in `hardware/WIRING.md`.
+4. Run `python make_page.py` in `firmware/` to redraw the status page from your plan.
 
 ## Credits and licences
 

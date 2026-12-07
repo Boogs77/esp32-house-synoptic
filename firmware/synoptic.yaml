@@ -54,6 +54,25 @@ wifi:
 
 captive_portal:
 
+# Status page on http://<device address>/ (login: admin + synoptic_ap_password).
+# The page is drawn by synoptic_www.js, which must sit next to this file (see make_page.py).
+web_server:
+  port: 80
+  version: 2
+  include_internal: true   # show the imported states without exporting them back to Home Assistant
+  js_url: ""
+  css_url: ""
+  js_include: synoptic_www.js
+  auth:
+    username: admin
+    password: !secret synoptic_ap_password
+
+# Lets the page show every point as unknown while Home Assistant is not connected.
+binary_sensor:
+  - platform: status
+    name: "HA connected"
+    internal: true
+
 sn74hc595:
   - id: registers
     data_pin: GPIO23
@@ -86,66 +105,108 @@ globals:
 text_sensor:
   - platform: homeassistant
     id: s01
+    name: "01 Gate"
+    internal: true
     entity_id: ${gate}
   - platform: homeassistant
     id: s02
+    name: "02 Front camera motion"
+    internal: true
     entity_id: ${motion_front_camera}
   - platform: homeassistant
     id: s03
+    name: "03 Door 1"
+    internal: true
     entity_id: ${door_1}
   - platform: homeassistant
     id: s04
+    name: "04 Door 2"
+    internal: true
     entity_id: ${door_2}
   - platform: homeassistant
     id: s05
+    name: "05 Motion 1"
+    internal: true
     entity_id: ${motion_1}
   - platform: homeassistant
     id: s06
+    name: "06 Motion 2"
+    internal: true
     entity_id: ${motion_2}
   - platform: homeassistant
     id: s07
+    name: "07 Door 3"
+    internal: true
     entity_id: ${door_3}
   - platform: homeassistant
     id: s08
+    name: "08 Motion 3"
+    internal: true
     entity_id: ${motion_3}
   - platform: homeassistant
     id: s09
+    name: "09 Door 4"
+    internal: true
     entity_id: ${door_4}
   - platform: homeassistant
     id: s10
+    name: "10 Window 1"
+    internal: true
     entity_id: ${window_1}
   - platform: homeassistant
     id: s11
+    name: "11 Garage door"
+    internal: true
     entity_id: ${garage_door}
   - platform: homeassistant
     id: s12
+    name: "12 Back camera motion"
+    internal: true
     entity_id: ${motion_back_camera}
   - platform: homeassistant
     id: s13
+    name: "13 Motion 4"
+    internal: true
     entity_id: ${motion_4}
   - platform: homeassistant
     id: s14
+    name: "14 Door 5"
+    internal: true
     entity_id: ${door_5}
   - platform: homeassistant
     id: s15
+    name: "15 Door 6"
+    internal: true
     entity_id: ${door_6}
   - platform: homeassistant
     id: s16
+    name: "16 Motion 5"
+    internal: true
     entity_id: ${motion_5}
   - platform: homeassistant
     id: s17
+    name: "17 Door 7"
+    internal: true
     entity_id: ${door_7}
   - platform: homeassistant
     id: s18
+    name: "18 Window 2"
+    internal: true
     entity_id: ${window_2}
   - platform: homeassistant
     id: s19
+    name: "19 Window 3"
+    internal: true
     entity_id: ${window_3}
   - platform: homeassistant
     id: s20
+    name: "20 Door 8"
+    internal: true
     entity_id: ${door_8}
   - platform: homeassistant
     id: s21
+    name: "21 Motion 6"
+    internal: true
     entity_id: ${motion_6}
 
 output:
