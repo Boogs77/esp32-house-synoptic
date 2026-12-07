@@ -32,6 +32,9 @@ Design stage. **Nothing has been built or tested yet:**
 - To order the board, upload [synoptic_gerber.zip](hardware/synoptic_gerber.zip) as it is to a
   PCB manufacturer: 2 layers, 94 x 94 mm, 1.6 mm thick. Minimum track 0.3 mm, minimum
   clearance 0.2 mm.
+- Height in the enclosure (checked on the 3D model only): with the DevKit on 8.5 mm female pin
+  strips there are 2.7 mm left behind the panel. Flash it before closing the box: there is
+  little room for a USB plug afterwards.
 - C7 (470 uF) uses a compact footprint with 2.54 mm lead pitch: check that your capacitor fits.
 
 | Board (3D view) | Top |
