@@ -589,7 +589,7 @@ body 5 x 5 mm, rectangle, grid 2.54 mm</description>
 </class>
 </classes>
 <parts>
-<part name="J22" library="synoptic" deviceset="INPUT_5V" device="" value="USB-C 5 V"/>
+<part name="J22" library="synoptic" deviceset="INPUT_5V" device="" value="5 V IN"/>
 <part name="C7" library="rcl" library_urn="urn:adsk.eagle:library:334" deviceset="CAP_ELECTROLYTIC" device="" package3d_urn="urn:adsk.eagle:package:23316/1" value="470uF 10V"/>
 <part name="M1" library="synoptic" deviceset="ESP32_DEVKIT38" device="" value="ESP32 DevKit 38 pin"/>
 <part name="R43" library="rcl" library_urn="urn:adsk.eagle:library:334" deviceset="RESISTOR" device="" package3d_urn="urn:adsk.eagle:package:23491/2" value="10k"/>
@@ -732,7 +732,7 @@ body 5 x 5 mm, rectangle, grid 2.54 mm</description>
 <text x="214" y="144" size="4" layer="94">OE pull-up</text>
 <text x="12" y="48" size="2.5" layer="94">Wires with the same name are connected, also across sheets.</text>
 <text x="12" y="42" size="2.5" layer="94">DATA = IO23   CLOCK = IO18   LATCH = IO19   OE = IO21 (brightness)</text>
-<text x="12" y="36" size="2.5" layer="94">J22: terminals of the USB-C adapter. Do not power the DevKit USB port at the same time.</text>
+<text x="12" y="36" size="2.5" layer="94">J22: terminals of the 5 V DC jack. Do not power the DevKit USB port at the same time.</text>
 </plain>
 <instances>
 <instance part="J22" gate="G$1" x="35.56" y="127" smashed="yes">

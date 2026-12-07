@@ -559,7 +559,7 @@ di progettazione personalizzate con un nuovo nome. </description>
 </pass>
 </autorouter>
 <elements>
-<element name="J22" library="synoptic" package="TERMINAL_2" value="USB-C 5 V" x="15.24" y="7.62" smashed="yes">
+<element name="J22" library="synoptic" package="TERMINAL_2" value="5 V IN" x="15.24" y="7.62" smashed="yes">
 </element>
 <element name="C7" library="rcl" library_urn="urn:adsk.eagle:library:334" package="B45181A" package3d_urn="urn:adsk.eagle:package:23316/1" value="470uF 10V" x="27.94" y="8.89" smashed="yes">
 <attribute name="NAME" x="27.94" y="12.29" size="1.016" layer="25" ratio="12" align="center"/>

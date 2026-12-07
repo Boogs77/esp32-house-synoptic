@@ -21,13 +21,14 @@ Design stage. **Nothing has been built or tested yet:**
 - the board is routed (Fusion autorouter) and passes ERC and DRC, but **no board has been
   manufactured yet**: order it at your own risk;
 - the parts have not been printed;
-- measure your own ESP32 DevKit (the footprint assumes 25.4 mm between the pin rows) and USB-C
-  adapter (the seat is 9.7 mm wide at the receptacle and 14 mm around the body).
+- measure your own ESP32 DevKit (the footprint assumes 25.4 mm between the pin rows) and DC jack,
+  and print the seat test piece before the box.
 
 ## Hardware
 
 - ESP32 DevKit (38 pins), 6 x 74HCT595, 21 common anode red/green 5 mm LEDs, through hole parts.
-- 5 V from a USB-C to screw terminal adapter.
+- 5 V, 1 A or more, centre positive 5.5 x 2.1 mm plug, into a DC jack with screw terminal
+  (power budget in [WIRING.md](hardware/WIRING.md)).
 - 94 x 94 mm two layer board: LED wires soldered directly to it, screw terminal for 5 V.
 - To order the board, upload [synoptic_gerber.zip](hardware/synoptic_gerber.zip) as it is to a
   PCB manufacturer: 2 layers, 94 x 94 mm, 1.6 mm thick. Minimum track 0.3 mm, minimum
@@ -58,17 +59,33 @@ It also exposes a brightness light and a "Test LED" switch to check the wiring.
 
 ## Enclosure
 
-Four printed parts, no glue: a box (back and sides in one piece), the floor plan panel resting
-inside it, a thin bezel pushed over the box, and a prop leg that hooks into the back. A tapered seat on the left side holds a
-small USB-C to screw terminal adapter: print `case/stl/usb_seat_test.stl` first to check the fit.
+Printed parts, no glue: a box (back and sides in one piece), the floor plan panel resting
+inside it, a thin bezel pushed over the box, a prop leg that hooks into the back and a small fork for the power jack. A seat on the left side holds a
+female DC jack with screw terminal: print `case/stl/jack_seat_test.stl` first to check the fit (it
+includes the fork).
 
-![USB-C seat](images/usb_seat.png)
+The metal collar of the jack goes into a round hole in the side wall, so the black collar stops it
+from coming out; a fork dropped into two grooves keeps it in when the plug is pushed. To fit it:
+wire the terminal and tighten the screws, lay the jack slightly back in the seat, push it into the
+hole, then insert the fork. Only this kind of jack fits.
+
+| Jack in its seat | Jack model |
+| :---: | :---: |
+| ![DC jack seat](images/dc_jack_seat.png) | ![DC jack](images/dc_jack_front.png) |
+
+### DC jack 3D model
+A model of the common "5.5 x 2.1 female DC power connector with screw terminal", measured on a real
+part (small details taken from photos): [STEP](case/models/dc_jack_5.5x2.1.step),
+[STL](case/models/dc_jack_5.5x2.1.stl), made by [case/jack_model.py](case/jack_model.py). Parts from
+other sellers may differ.
 Overall size 184 x 235 x 37 mm; it fits a 250 x 250 mm print bed.
 
 | Part (case/stl) | Colour used | Notes |
 | :--- | :--- | :--- |
 | `../panel_two_colours.3mf` | white + black | ready for two colour printing: panel on filament 1, letters on filament 2. The same meshes are in `panel.stl` and `panel_black_letters.stl` |
 | `box.stl` | black | back on the bed |
+| `fork.stl` | black | already flat; holds the DC jack |
+| `jack_seat_test.stl` | any | seat test piece with a fork: print it first |
 | `bezel.stl` | black | already face down |
 | `leg.stl` | black | already flat |
 

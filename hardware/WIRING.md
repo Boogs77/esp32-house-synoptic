@@ -3,7 +3,7 @@
 ESP32 DevKit (38 pins), 6 x 74HCT595, 21 common anode red/green LEDs.
 
 ## Power (5 V)
-From a USB-C adapter with screw terminals:
+From a female DC jack (5.5 x 2.1 mm, centre positive) with screw terminal, wired to J22:
 
 | Terminal | Goes to |
 | :--- | :--- |
@@ -12,8 +12,20 @@ From a USB-C adapter with screw terminals:
 
 - C7: 470 uF electrolytic, 10 V or more, close to the input. Supply: 5 V, 1 A or more.
 - Do not power the terminals and the DevKit USB port at the same time.
-- The USB-C adapter needs the two 5.1 kohm resistors on the CC pins, otherwise a USB-C
-  charger will not deliver any voltage.
+- **5 V only**: the same plug is common on 12 V supplies, which would destroy the board. Check
+  voltage and polarity with a multimeter before connecting.
+
+### Power budget
+Estimated, not measured. LED forward voltage assumed about 2.0 V (red) and 2.1 V (green).
+
+| Load | Typical | Worst case |
+| :--- | ---: | ---: |
+| 21 LEDs, red about 4 mA and green about 6 mA each, at full brightness | 105 mA | 210 mA (all yellow) |
+| ESP32 DevKit with Wi-Fi | 120 mA | 500 mA (transmit peaks) |
+| 74HCT595 and pull-up | 5 mA | 10 mA |
+| **Total** | **about 0.25 A** | **about 0.72 A** |
+
+A **5 V 1 A** supply is enough; 2 A leaves more margin.
 
 ## ESP32 to the first register
 Check the labels printed on your board: some clones use a different order.
@@ -75,4 +87,5 @@ Odd resistors (red) 680 ohm, even resistors (green) 470 ohm. Output low = LED on
 | 6 | 100 nF ceramic capacitor |
 | 1 | 470 uF 10 V electrolytic capacitor |
 | 2 | 19 pole female header for the DevKit |
-| 1 | USB-C to 2 pole screw terminal adapter |
+| 1 | female DC jack 5.5 x 2.1 mm with screw terminal |
+| 1 | 5 V 1 A (or more) power supply, 5.5 x 2.1 mm plug, centre positive |

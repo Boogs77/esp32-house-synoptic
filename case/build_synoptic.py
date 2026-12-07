@@ -51,18 +51,27 @@ PCB_Y = 10.0
 HOLE_INSET = 3.5
 STANDOFF_D, STANDOFF_H, PILOT_D = 7.0, 4.0, 2.5
 
-# USB-C adapter holder on the left side wall (seen from the front), half way up: a tapered seat,
-# narrow around the receptacle and wider around the body, with two small lips that keep it in.
-# Check these against your adapter with the test piece before printing the whole box.
-USB_NECK_W = 9.7    # inside width at the receptacle
-USB_BODY_W = 14.0   # inside width around the body
-USB_NECK_END = 7.0  # distances from the outer face of the side wall
-USB_TAPER_END = 18.0
-USB_END = 29.5
-USB_LIP = 1.0
-USB_WALL = 1.2
-USB_SEAT_H = 8.0    # height of the seat walls
-USB_OPEN_H = 6.0    # height of the opening in the side wall
+# DC barrel jack (female 5.5 x 2.1, with screw terminal) in a seat on the left side wall (seen from the
+# front), half way up. A round hole lets only the metal collar through: the black collar (d 10) rests
+# against the inside of the wall. The jack is slid forwards into the hole, then a fork dropped into two
+# grooves behind the black body keeps it there. Check with the test print (tools/make_test_piece.py).
+# Jack (mm): overall 35.4, metal collar d 7.1 x 3.7, black body 14 wide x 12 high, ending about 3.5
+# before the green terminal (10 wide), top of the metal collar 8.4 above the table.
+JACK_AXIS = 5.0        # axis of the jack above the floor of the seat
+JACK_HOLE_D = 7.6
+# half inner width of the seat: (distance from the outer face of the side wall, half width)
+JACK_PROFILE = [(4.0, 5.25), (9.8, 5.25), (22.8, 7.25), (35.9, 7.25)]
+JACK_WALL = 1.2
+JACK_SEAT_H = 9.0      # height of the seat walls
+JACK_STOP_X = 32.4     # front face of the fork, just behind the black body
+JACK_FORK_T = 2.0
+JACK_FORK_PLAY = 0.2   # extra width of the grooves for the fork
+JACK_GROOVE = 1.2      # depth of the grooves in the side walls
+JACK_BLOCK_X = 30.9    # thicker walls around the grooves, from here to the end of the seat
+JACK_BLOCK_HALF = 9.6  # half outer width there
+JACK_FORK_H = 14.0
+JACK_NOTCH_W = 10.4    # slot of the fork around the green terminal
+JACK_NOTCH_H = 12.3    # the terminal is flush with the top of the black body (12)
 
 # prop leg, like a photo frame
 LEG_T = 6.0
@@ -273,7 +282,7 @@ def run(_context):
         add(case, cylinder((sx, sy, z_inner - 0.01), (sx, sy, z_inner + STANDOFF_H), STANDOFF_D))
         add(case, cylinder((sx, sy, z_inner - 1.2), (sx, sy, z_inner + STANDOFF_H + 1), PILOT_D), cut)
 
-    # tapered seat of the USB-C adapter, receptacle flush with the left side wall
+    # seat of the DC jack
     def prism(points, z0, z1):
         sketch = comp_tool.sketches.add(comp_tool.xYConstructionPlane)
         lines = sketch.sketchCurves.sketchLines
@@ -295,31 +304,40 @@ def run(_context):
 
     comp_tool = component('Tool')
     yc = height / 2
-    half_neck, half_body = USB_NECK_W / 2, USB_BODY_W / 2
+    half_body = max(h for _, h in JACK_PROFILE)
+    seat_end, half_end = JACK_PROFILE[-1]
+    top = z_inner + JACK_SEAT_H
 
     def outline(grow, start, end):
-        side = [(start, half_neck + grow), (USB_NECK_END, half_neck + grow),
-                (USB_TAPER_END, half_body + grow), (end, half_body + grow)]
-        return [(x, yc + h) for x, h in side] + [(x, yc - h) for x, h in reversed(side)]
+        side = [(start, JACK_PROFILE[0][1])] + JACK_PROFILE[1:-1] + [(end, half_end)]
+        return [(x, yc + h + grow) for x, h in side] + [(x, yc - h - grow) for x, h in reversed(side)]
 
-    seat = prism(outline(USB_WALL, wall - 0.01, USB_END), z_inner - 0.01, z_inner + USB_SEAT_H)
-    add(seat, prism(outline(0, wall - 1, USB_END + 1), z_inner, z_inner + USB_SEAT_H + 1), cut)
-    for side in (-1, 1):                    # lips behind the body
-        edge = yc + side * half_body
-        add(seat, box(USB_END - 1.5, min(edge, edge - side * USB_LIP), USB_END, max(edge, edge - side * USB_LIP),
-                      z_inner - 0.01, z_inner + USB_SEAT_H))
+    seat = prism(outline(JACK_WALL, wall - 0.01, seat_end), z_inner - 0.01, top)
+    add(seat, box(JACK_BLOCK_X, yc - JACK_BLOCK_HALF, seat_end, yc + JACK_BLOCK_HALF, z_inner - 0.01, top))
+    add(seat, prism(outline(0, wall - 1, seat_end + 1), z_inner, top + 1), cut)
+    groove_end = JACK_STOP_X + JACK_FORK_T + JACK_FORK_PLAY
+    add(seat, box(JACK_STOP_X, yc - half_end - JACK_GROOVE, groove_end, yc + half_end + JACK_GROOVE,
+                  z_inner, top + 1), cut)
     add(case, seat)
-    add(case, box(-1, yc - half_neck, wall + 0.5, yc + half_neck, z_inner, z_inner + USB_OPEN_H), cut)
+    add(case, cylinder((-1, yc, z_inner + JACK_AXIS), (wall + 0.01, yc, z_inner + JACK_AXIS), JACK_HOLE_D), cut)
     for index in reversed(range(root.occurrences.count)):
         if root.occurrences.item(index).component == comp_tool:
             root.occurrences.item(index).deleteMe()
+
+    # fork behind the black body of the jack, shown in place
+    half_fork = half_end + JACK_GROOVE - 0.15
+    x0 = JACK_STOP_X + JACK_FORK_PLAY / 2
+    fork = box(x0, yc - half_fork, x0 + JACK_FORK_T, yc + half_fork, z_inner, z_inner + JACK_FORK_H)
+    add(fork, box(x0 - 1, yc - JACK_NOTCH_W / 2, x0 + JACK_FORK_T + 1, yc + JACK_NOTCH_W / 2,
+                  z_inner - 1, z_inner + JACK_NOTCH_H), cut)
+    put(component('Fork'), fork, 'Fork')
 
     # slot for the hook of the prop leg
     add(case, box(cx - LEG_T / 2 - 0.2, 150, cx + LEG_T / 2 + 0.2, 164.5, z_back - 1, z_inner + 1), cut)
 
     # ventilation slots in the back
     slots = 0
-    keep_out = [(0, yc - half_body - 5, USB_END + 4, yc + half_body + 5)]
+    keep_out = [(0, yc - half_body - 5, seat_end + 4, yc + half_body + 5)]
     keep_out += [(sx - 6, sy - 6, sx + 6, sy + 6) for sx, sy in standoffs]
     for row in range(int((height - 24) // 7)):
         y = 12 + row * 7
