@@ -56,7 +56,7 @@ Files in [hardware/](hardware):
 [ESPHome](https://esphome.io) configuration: [firmware/synoptic.yaml](firmware/synoptic.yaml).
 Set your entities in the `substitutions` block and the keys of
 [secrets.example.yaml](firmware/secrets.example.yaml) in your secrets file.
-It also exposes a brightness light and a "Test LED" switch to check the wiring.
+It also exposes a brightness light, a "Test LED" switch to check the wiring, and Wi-Fi signal and uptime sensors.
 
 ### Status page
 

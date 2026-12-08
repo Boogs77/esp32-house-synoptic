@@ -54,6 +54,14 @@ wifi:
 
 captive_portal:
 
+# Wi-Fi signal and uptime, to spot weak coverage and short reboots.
+sensor:
+  - platform: wifi_signal
+    name: "WiFi signal"
+    update_interval: 60s
+  - platform: uptime
+    name: "Uptime"
+
 # Status page on http://<device address>/ (login: admin + synoptic_ap_password).
 # The page is drawn by synoptic_www.js, which must sit next to this file (see make_page.py).
 web_server:
