@@ -43,6 +43,10 @@ Design stage. **The hardware has not been built or tested yet:**
 | :---: | :---: |
 | ![Board](images/pcb_3d.png) | ![Board top](images/pcb_top.png) |
 
+The real board as delivered by the manufacturer (bare PCB, before soldering):
+
+<img src="images/pcb_real.jpg" alt="The bare PCB, top side" width="480">
+
 Files in [hardware/](hardware):
 
 | File | Content |
